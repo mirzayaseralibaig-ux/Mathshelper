@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Math Solver</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.min.js"></script>
+<style>
+body{font-family:Arial,sans-serif;margin:0;padding:0;background:#f3f4f6;}
+.container{max-width:800px;margin:auto;padding:20px;}
+
+/* Hero section */
+.hero{
+    height:180px; /* large space */
+    background: linear-gradient(135deg,#4f46e5,#06b6d4);
+    border-radius:12px;
+    margin-bottom:20px;
+    color:white;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    box-shadow:0 10px 20px rgba(0,0,0,0.1);
+    text-align:center;
+}
+.hero h1{
+    font-size:3em;
+    margin:0;
+    font-weight:bold;
+}
+.hero p{
+    font-size:1.2em;
+    margin-top:10px;
+    opacity:0.9;
+}
+
+/* Card styles */
+.card{background:white;border-radius:12px;padding:20px;margin-top:20px;box-shadow:0 10px 20px rgba(0,0,0,0.08);}
+input{width:75%;padding:10px;font-size:16px;border-radius:8px;border:1px solid #ccc;}
+button{padding:10px 20px;font-size:16px;border-radius:8px;background:#4f46e5;color:white;border:none;cursor:pointer;transition:0.3s;}
+button:hover{background:#4338ca;}
+.result,.steps{margin-top:15px;padding:15px;border-radius:8px;font-size:16px;white-space:pre-wrap;}
+.result{background:#eef2ff;font-weight:bold;}
+.steps{background:#f9fafb;font-family:monospace;}
+.examples{margin-top:15px;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;}
+.example{background:#f3f4f6;padding:8px;border-radius:8px;text-align:center;font-family:monospace;transition:0.2s;cursor:pointer;}
+.example:hover{background:#e0e7ff;}
+canvas{margin-top:20px;border:1px solid #ddd;background:white;}
+@media(max-width:600px){input{width:100%;margin-bottom:10px;}button{width:100%;}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- Hero section with prominent title -->
+<div class="hero">
+  <h1>🧮 Maths Calculator</h1>
+  <p>Solve equations, derivatives, and graph functions step by step</p>
+</div>
+
+<div class="card">
+<div style="display:flex;gap:10px;flex-wrap:wrap;">
+<input id="equationInput" placeholder="Example: 2+3*4, 2*x+3=7, x^2+5x+6=0, derivative(x^3,x), sin(x)">
+<button onclick="solve()">Solve</button>
+</div>
+
+<div class="examples">
+<div class="example" onclick="loadExample('2+3*4')">2+3*4</div>
+<div class="example" onclick="loadExample('2*x+3=7')">2x+3=7</div>
+<div class="example" onclick="loadExample('x^2+5x+6=0')">x^2+5x+6=0</div>
+<div class="example" onclick="loadExample('derivative(x^3,x)')">derivative(x^3,x)</div>
+<div class="example" onclick="loadExample('sin(90)')">sin(90)</div>
+<div class="example" onclick="loadExample('log(100,10)')">log(100,10)</div>
+<div class="example" onclick="loadExample('sqrt(16)')">sqrt(16)</div>
+<div class="example" onclick="loadExample('x^2')">graph x^2</div>
+<div class="example" onclick="loadExample('sin(x)')">graph sin(x)</div>
+</div>
+
+<div id="result" class="result"></div>
+<div id="steps" class="steps"></div>
+<canvas id="graph" width="700" height="400"></canvas>
+</div>
+</div>
+
+<script>
+function loadExample(e){ document.getElementById("equationInput").value = e; solve(); }
+
+function solve(){
+    let input = document.getElementById("equationInput").value.trim();
+    if(!input) return;
+    let resultText="", stepsText="", stepCounter=1;
+    function step(text){ return `Step ${stepCounter++}: ${text}`; }
+
+    try{
+        let isGraph = input.includes("x") && !input.includes("derivative") && !input.includes("=");
+        let canvas = document.getElementById("graph");
+        let ctx = canvas.getContext("2d");
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+
+        if(input.startsWith("derivative(")){
+            let match = input.match(/derivative\((.*),(.*)\)/);
+            if(!match) throw "Invalid derivative format";
+            let expr = match[1].trim();
+            let variable = match[2].trim();
+            stepsText += step(`Differentiate ${expr} with respect to ${variable}`);
+            let deriv = math.derivative(expr, variable).toString();
+            stepsText += step(`Result of derivative: ${deriv}`);
+            resultText = deriv;
+        } else if(input.includes("=")){
+            let sides = input.split("=");
+            let left = sides[0].trim();
+            let right = sides[1].trim();
+            let expr = `${left} - (${right})`;
+            if(expr.includes("x^2")){
+                let match = expr.match(/([+-]?\d*\.?\d*)\*?x\^2|([+-]?\d*\.?\d*)\*?x|([+-]?\d+)/g);
+                let a=0,b=0,c=0;
+                match.forEach(term=>{
+                    if(term.includes('x^2')) a = parseFloat(term.replace('*x^2',''))||1;
+                    else if(term.includes('x')) b = parseFloat(term.replace('*x',''))||1;
+                    else c = parseFloat(term)||0;
+                });
+                stepsText += `Quadratic equation: ${a}x^2 + ${b}x + ${c} = 0\n`;
+                let D = b*b - 4*a*c;
+                stepsText += step(`Compute discriminant: D = b^2 - 4ac = ${D}`);
+                if(D<0){ resultText="No real solution"; stepsText+= "\nNo real solution"; }
+                else{
+                    let x1 = (-b + Math.sqrt(D))/(2*a);
+                    let x2 = (-b - Math.sqrt(D))/(2*a);
+                    stepsText += "\n"+step(`Apply quadratic formula: x = (-b ± √D)/(2a)`);
+                    stepsText += "\n"+step(`x1 = ${x1}, x2 = ${x2}`);
+                    resultText = `x1 = ${x1}, x2 = ${x2}`;
+                    stepsText += `\nFinal Result: x1 = ${x1}, x2 = ${x2}`;
+                }
+            } else{
+                let match = expr.match(/([+-]?\d*\.?\d*)\*?x/);
+                let a = parseFloat(match ? match[1] : 1);
+                let b = parseFloat(expr.replace(match[0],''));
+                stepsText += `Linear equation: ${a}x + ${b} = 0\n`;
+                stepsText += step(`Subtract ${b} from both sides: ${a}x = ${-b}`);
+                let x = -b/a;
+                stepsText += "\n"+step(`Divide both sides by ${a}: x = ${x}`);
+                stepsText += `\nFinal Result: x = ${x}`;
+                resultText = `x = ${x}`;
+            }
+        } else{
+            if(!isGraph){
+                let node = math.parse(input);
+                function recurse(n){
+                    if(n.type==='OperatorNode'){
+                        let left = recurse(n.args[0]);
+                        let right = recurse(n.args[1]);
+                        let val = math.evaluate(`${left.value} ${n.op} ${right.value}`);
+                        let s = step(`${left.value} ${n.op} ${right.value} = ${val}`);
+                        return {value:val, steps:[...left.steps,...right.steps,s]};
+                    } else if(n.type==='FunctionNode'){
+                        let args = n.args.map(a=>recurse(a));
+                        let argVals = args.map(a=>a.value);
+                        let val = math[n.name](...argVals);
+                        let s = step(`${n.name}(${argVals.join(",")}) = ${val}`);
+                        return {value: val, steps: args.reduce((acc,a)=>acc.concat(a.steps),[]).concat([s])};
+                    } else if(n.type==='ConstantNode') return {value: parseFloat(n.value), steps:[]};
+                    else return {value: math.evaluate(n.toString()), steps:[]};
+                }
+                let res = recurse(node);
+                resultText = `Result: ${res.value}`;
+                stepsText = res.steps.join("\n")+`\nFinal Result: ${res.value}`;
+            } else {
+                let expr = input;
+                stepsText += step(`Graphing function: y = ${expr}`);
+                ctx.beginPath();
+                let scale = 40;
+                for(let x=-10;x<=10;x+=0.1){
+                    let scope={x:x};
+                    let y = math.evaluate(expr,scope);
+                    let px = canvas.width/2 + x*scale;
+                    let py = canvas.height/2 - y*scale;
+                    if(x===-10) ctx.moveTo(px,py);
+                    else ctx.lineTo(px,py);
+                }
+                ctx.strokeStyle="#4f46e5";
+                ctx.lineWidth=2;
+                ctx.stroke();
+                resultText = `Graph drawn for y = ${expr}`;
+                stepsText += "\n" + step("Graph generated by evaluating y at points from x=-10 to x=10");
+            }
+        }
+
+        document.getElementById("result").innerText = resultText;
+        document.getElementById("steps").innerText = stepsText;
+
+    } catch(e){
+        document.getElementById("result").innerText="Error";
+        document.getElementById("steps").innerText="Invalid expression";
+    }
+}
+</script>
+</body>
+</html>
